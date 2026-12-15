@@ -205,7 +205,7 @@ export default function ruleEngineTest() {
       expect(result.conflicts[0].loserRuleId).assertEqual('r_b');
     });
 
-    it('execution_order_follows_priority_ascending', 0, () => {
+    it('execution_order_and_copy_protection', 0, () => {
       const low: AutomationRule = makeRule('r_low', '低优先级', 8,
         [makeCondition(EnvField.TEMPERATURE, CompareOp.GT, 10)],
         [makeAction(DeviceType.CURTAIN, DeviceProperty.OPEN_LEVEL, 30)]);
@@ -223,20 +223,18 @@ export default function ruleEngineTest() {
       // 高优先级先写入 80，低优先级的 30 被判定为冲突而不覆盖
       expect(readDeviceProperty(findDevice(result.devicesAfter, DeviceType.CURTAIN),
         DeviceProperty.OPEN_LEVEL)).assertEqual(80);
-    });
 
-    it('engine_does_not_mutate_input_devices', 0, () => {
+      // 副本保护：引擎在副本上推演，调用方传入的设备数组不应被修改
       const rule: AutomationRule = makeRule('r_ac', '高温开空调', 1,
         [makeCondition(EnvField.TEMPERATURE, CompareOp.GT, 28)],
         [makeAction(DeviceType.AC, DeviceProperty.POWER, 1)]);
       const devices: DeviceState[] = createDefaultDevices();
       const before: number = readDeviceProperty(findDevice(devices, DeviceType.AC), DeviceProperty.POWER);
-      const result = RuleEngine.run([rule], makeEnv(32, 50, 300, true), devices);
+      const res2 = RuleEngine.run([rule], makeEnv(32, 50, 300, true), devices);
       const after: number = readDeviceProperty(findDevice(devices, DeviceType.AC), DeviceProperty.POWER);
 
-      // 引擎在副本上推演，入参设备状态不应被改动
       expect(before).assertEqual(after);
-      expect(result.devicesAfter !== devices).assertTrue();
+      expect(res2.devicesAfter !== devices).assertTrue();
     });
   });
 }
